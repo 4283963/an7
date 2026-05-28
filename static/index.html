@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全市垃圾流向可视化看板</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: rgba(30, 41, 59, 0.7);
+            --bg-card-hover: rgba(30, 41, 59, 0.95);
+            --accent-primary: #0f766e;
+            --accent-secondary: #14b8a6;
+            --accent-kitchen: #22c55e;
+            --accent-recycle: #38bdf8;
+            --accent-other: #f59e0b;
+            --accent-hazard: #ef4444;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border-color: rgba(148, 163, 184, 0.15);
+            --glow-green: rgba(20, 184, 166, 0.3);
+            --glow-orange: rgba(245, 158, 11, 0.3);
+        }
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            background-image:
+                radial-gradient(ellipse at top left, rgba(15, 118, 110, 0.15) 0%, transparent 50%),
+                radial-gradient(ellipse at bottom right, rgba(245, 158, 11, 0.08) 0%, transparent 50%);
+            background-attachment: fixed;
+        }
+
+        .dashboard-container {
+            min-height: 100vh;
+            padding: 24px 32px;
+            max-width: 2560px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 28px;
+            padding: 20px 32px;
+            background: linear-gradient(135deg, rgba(15, 118, 110, 0.4) 0%, rgba(30, 41, 59, 0.8) 100%);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-secondary), var(--accent-other), var(--accent-secondary));
+            animation: shimmer 3s ease-in-out infinite;
+        }
+
+        @keyframes shimmer {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+
+        .header-content h1 {
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, var(--accent-secondary) 0%, #5eead4 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 6px;
+        }
+
+        .header-content p {
+            font-size: 14px;
+            color: var(--text-secondary);
+            letter-spacing: 1px;
+        }
+
+        .header-right {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+        }
+
+        .current-time {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 18px;
+            font-weight: 500;
+            color: var(--accent-secondary);
+            letter-spacing: 1px;
+        }
+
+        .current-date {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .filter-section {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 24px;
+            padding: 16px 24px;
+            background: var(--bg-card);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            backdrop-filter: blur(10px);
+        }
+
+        .filter-label {
+            font-size: 15px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .filter-label::before {
+            content: '';
+            width: 4px;
+            height: 20px;
+            background: linear-gradient(180deg, var(--accent-secondary), var(--accent-primary));
+            border-radius: 2px;
+        }
+
+        .garbage-type-select {
+            position: relative;
+            min-width: 220px;
+        }
+
+        .garbage-type-select select {
+            width: 100%;
+            padding: 12px 44px 12px 18px;
+            font-size: 15px;
+            font-family: inherit;
+            color: var(--text-primary);
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            cursor: pointer;
+            appearance: none;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .garbage-type-select select:hover {
+            border-color: var(--accent-secondary);
+            box-shadow: 0 0 0 3px var(--glow-green);
+        }
+
+        .garbage-type-select select:focus {
+            border-color: var(--accent-secondary);
+            box-shadow: 0 0 0 3px var(--glow-green);
+        }
+
+        .garbage-type-select::after {
+            content: '▼';
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--accent-secondary);
+            font-size: 12px;
+            pointer-events: none;
+            transition: transform 0.3s ease;
+        }
+
+        .garbage-type-select:hover::after {
+            transform: translateY(-50%) rotate(180deg);
+        }
+
+        .type-badges {
+            display: flex;
+            gap: 10px;
+            margin-left: auto;
+            flex-wrap: wrap;
+        }
+
+        .type-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            border: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .type-badge .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .type-badge.kitchen {
+            background: rgba(34, 197, 94, 0.1);
+            border-color: rgba(34, 197, 94, 0.3);
+            color: var(--accent-kitchen);
+        }
+
+        .type-badge.kitchen .dot {
+            background: var(--accent-kitchen);
+        }
+
+        .type-badge.recycle {
+            background: rgba(56, 189, 248, 0.1);
+            border-color: rgba(56, 189, 248, 0.3);
+            color: var(--accent-recycle);
+        }
+
+        .type-badge.recycle .dot {
+            background: var(--accent-recycle);
+        }
+
+        .type-badge.other {
+            background: rgba(245, 158, 11, 0.1);
+            border-color: rgba(245, 158, 11, 0.3);
+            color: var(--accent-other);
+        }
+
+        .type-badge.other .dot {
+            background: var(--accent-other);
+        }
+
+        .type-badge.hazard {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: rgba(239, 68, 68, 0.3);
+            color: var(--accent-hazard);
+        }
+
+        .type-badge.hazard .dot {
+            background: var(--accent-hazard);
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 24px;
+        }
+
+        .chart-section {
+            background: var(--bg-card);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            padding: 24px;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .chart-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 24px;
+            right: 24px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent-secondary), transparent);
+            opacity: 0.5;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .section-title .icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            box-shadow: 0 4px 12px var(--glow-green);
+        }
+
+        #sankeyChart {
+            width: 100%;
+            height: 520px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border-radius: 14px;
+            border: 1px solid var(--border-color);
+            padding: 22px 24px;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s ease;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-secondary), var(--accent-primary));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent-secondary);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3), 0 0 0 1px var(--glow-green);
+        }
+
+        .stat-card:hover::before {
+            opacity: 1;
+        }
+
+        .stat-card:nth-child(2)::before {
+            background: linear-gradient(90deg, var(--accent-recycle), var(--accent-secondary));
+        }
+
+        .stat-card:nth-child(3)::before {
+            background: linear-gradient(90deg, var(--accent-other), var(--accent-kitchen));
+        }
+
+        .stat-card:nth-child(4)::before {
+            background: linear-gradient(90deg, var(--accent-hazard), var(--accent-other));
+        }
+
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            margin-bottom: 16px;
+        }
+
+        .stat-card:nth-child(1) .stat-icon {
+            background: linear-gradient(135deg, rgba(15, 118, 110, 0.3), rgba(20, 184, 166, 0.15));
+        }
+
+        .stat-card:nth-child(2) .stat-icon {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.3), rgba(56, 189, 248, 0.15));
+        }
+
+        .stat-card:nth-child(3) .stat-icon {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.3), rgba(245, 158, 11, 0.15));
+        }
+
+        .stat-card:nth-child(4) .stat-icon {
+            background: linear-gradient(135deg, rgba(34, 197, 94, 0.3), rgba(34, 197, 94, 0.15));
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 32px;
+            font-weight: 700;
+            line-height: 1.2;
+            background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent-secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-value .unit {
+            font-size: 16px;
+            color: var(--text-muted);
+            margin-left: 4px;
+            -webkit-text-fill-color: var(--text-muted);
+        }
+
+        .stat-change {
+            font-size: 13px;
+            color: var(--accent-secondary);
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .stat-change::before {
+            content: '↑';
+        }
+
+        .details-section {
+            background: var(--bg-card);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            padding: 24px;
+            backdrop-filter: blur(10px);
+        }
+
+        .details-table-container {
+            max-height: 360px;
+            overflow-y: auto;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .details-table-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .details-table-container::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+
+        .details-table-container::-webkit-scrollbar-thumb {
+            background: var(--accent-primary);
+            border-radius: 3px;
+        }
+
+        .details-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        .details-table thead {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .details-table th {
+            padding: 14px 20px;
+            text-align: left;
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-size: 13px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            border-bottom: 2px solid var(--border-color);
+            white-space: nowrap;
+        }
+
+        .details-table td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-primary);
+        }
+
+        .details-table tbody tr {
+            transition: background 0.2s ease;
+        }
+
+        .details-table tbody tr:nth-child(even) {
+            background: rgba(30, 41, 59, 0.4);
+        }
+
+        .details-table tbody tr:hover {
+            background: rgba(20, 184, 166, 0.1);
+        }
+
+        .type-tag {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .type-tag.厨余垃圾 {
+            background: rgba(34, 197, 94, 0.15);
+            color: var(--accent-kitchen);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+        }
+
+        .type-tag.可回收物 {
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--accent-recycle);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+        }
+
+        .type-tag.其他垃圾 {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--accent-other);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        .type-tag.有害垃圾 {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-hazard);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .weight-cell {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            color: var(--accent-secondary);
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(15, 23, 42, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease;
+        }
+
+        .loading-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 3px solid var(--border-color);
+            border-top-color: var(--accent-secondary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            margin-top: 20px;
+            font-size: 15px;
+            color: var(--text-secondary);
+            letter-spacing: 2px;
+        }
+
+        @media (max-width: 1400px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 900px) {
+            .dashboard-container {
+                padding: 16px;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 16px;
+                text-align: center;
+            }
+
+            .header-right {
+                align-items: center;
+            }
+
+            .filter-section {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .type-badges {
+                margin-left: 0;
+            }
+
+            #sankeyChart {
+                height: 400px;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .details-table-container {
+                overflow-x: auto;
+            }
+        }
+
+        .fade-in {
+            animation: fadeInUp 0.6s ease-out forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        .fade-in:nth-child(1) { animation-delay: 0.1s; }
+        .fade-in:nth-child(2) { animation-delay: 0.2s; }
+        .fade-in:nth-child(3) { animation-delay: 0.3s; }
+        .fade-in:nth-child(4) { animation-delay: 0.4s; }
+
+        @keyframes fadeInUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">数据加载中...</div>
+    </div>
+
+    <div class="dashboard-container">
+        <header class="header fade-in">
+            <div class="header-content">
+                <h1>♻️ 全市垃圾流向可视化看板</h1>
+                <p>城市生活垃圾转运全流程数据实时监控</p>
+            </div>
+            <div class="header-right">
+                <div class="current-time" id="currentTime">--:--:--</div>
+                <div class="current-date" id="currentDate">----年--月--日</div>
+            </div>
+        </header>
+
+        <section class="filter-section fade-in">
+            <label class="filter-label">垃圾类型筛选</label>
+            <div class="garbage-type-select">
+                <select id="garbageTypeSelect">
+                    <option value="全部">全部类型</option>
+                    <option value="厨余垃圾">厨余垃圾</option>
+                    <option value="可回收物">可回收物</option>
+                    <option value="其他垃圾">其他垃圾</option>
+                    <option value="有害垃圾">有害垃圾</option>
+                </select>
+            </div>
+            <div class="type-badges">
+                <span class="type-badge kitchen"><span class="dot"></span>厨余垃圾</span>
+                <span class="type-badge recycle"><span class="dot"></span>可回收物</span>
+                <span class="type-badge other"><span class="dot"></span>其他垃圾</span>
+                <span class="type-badge hazard"><span class="dot"></span>有害垃圾</span>
+            </div>
+        </section>
+
+        <section class="warnings-section fade-in" id="warningsSection" style="display: none; margin-bottom: 24px; padding: 20px 24px; background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(30, 41, 59, 0.9) 100%); border-radius: 12px; border: 1px solid rgba(239, 68, 68, 0.3); backdrop-filter: blur(10px);">
+            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, #ef4444, #f97316); display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);">⚠️</div>
+                <div>
+                    <div style="font-size: 18px; font-weight: 700; color: #fca5a5;">分类不纯警告</div>
+                    <div style="font-size: 13px; color: #94a3b8;">以下中转站可回收物中混入厨余垃圾比例超过 10% 阈值</div>
+                </div>
+                <div id="warningsCount" style="margin-left: auto; background: rgba(239, 68, 68, 0.2); color: #fca5a5; padding: 6px 16px; border-radius: 20px; font-size: 14px; font-weight: 600; font-family: 'JetBrains Mono', monospace;">0 个站点</div>
+            </div>
+            <div id="warningsList" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px;"></div>
+        </section>
+
+        <section class="main-content">
+            <div class="chart-section fade-in">
+                <h2 class="section-title">
+                    <span class="icon">📊</span>
+                    垃圾流向桑基图
+                </h2>
+                <div id="sankeyChart"></div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card fade-in">
+                    <div class="stat-icon">📦</div>
+                    <div class="stat-label">总转运量</div>
+                    <div class="stat-value" id="totalWeight">0<span class="unit">吨</span></div>
+                    <div class="stat-change">今日累计数据</div>
+                </div>
+                <div class="stat-card fade-in">
+                    <div class="stat-icon">🏠</div>
+                    <div class="stat-label">收集站点</div>
+                    <div class="stat-value" id="stationCount">0<span class="unit">个</span></div>
+                    <div class="stat-change">覆盖全市各区</div>
+                </div>
+                <div class="stat-card fade-in">
+                    <div class="stat-icon">🚚</div>
+                    <div class="stat-label">中转站</div>
+                    <div class="stat-value" id="transferCount">0<span class="unit">个</span></div>
+                    <div class="stat-change">区域转运中心</div>
+                </div>
+                <div class="stat-card fade-in">
+                    <div class="stat-icon">🏭</div>
+                    <div class="stat-label">处理厂</div>
+                    <div class="stat-value" id="plantCount">0<span class="unit">个</span></div>
+                    <div class="stat-change">终端处理设施</div>
+                </div>
+            </div>
+
+            <div class="details-section fade-in">
+                <h2 class="section-title">
+                    <span class="icon">📋</span>
+                    流向明细表
+                </h2>
+                <div class="details-table-container">
+                    <table class="details-table">
+                        <thead>
+                            <tr>
+                                <th>来源站点</th>
+                                <th>目标站点</th>
+                                <th>转运重量</th>
+                                <th>垃圾类型</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detailsTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const TYPE_COLORS = {
+            '厨余垃圾': '#22c55e',
+            '可回收物': '#38bdf8',
+            '其他垃圾': '#f59e0b',
+            '有害垃圾': '#ef4444'
+        };
+
+        const WARNING_COLOR = '#f97316';
+        const WARNING_GLOW = 'rgba(249, 115, 22, 0.6)';
+
+        const NODE_COLORS = {
+            0: '#0f766e',
+            1: '#0ea5e9',
+            2: '#f97316'
+        };
+
+        let chart = null;
+        let currentData = null;
+
+        function initChart() {
+            const chartDom = document.getElementById('sankeyChart');
+            chart = echarts.init(chartDom, null, { renderer: 'canvas' });
+
+            window.addEventListener('resize', () => {
+                chart.resize();
+            });
+        }
+
+        function getNodeColor(nodeName, depth, isWarning) {
+            if (isWarning) return WARNING_COLOR;
+            if (nodeName.includes('处理厂')) return '#f97316';
+            if (nodeName.includes('中转站')) return '#0ea5e9';
+            return NODE_COLORS[depth] || '#64748b';
+        }
+
+        function getLinkColor(link, warningStations) {
+            if (link.targetIsWarning) return WARNING_COLOR;
+            return TYPE_COLORS[link.garbageType] || '#64748b';
+        }
+
+        function renderChart(data) {
+            const warningMap = {};
+            (data.impurityWarnings || []).forEach(w => {
+                warningMap[w.stationName] = w;
+            });
+            const warningStationNames = new Set(Object.keys(warningMap));
+
+            const nodes = data.nodes.map(n => ({
+                name: n.name,
+                depth: n.depth,
+                isWarning: warningStationNames.has(n.name),
+                itemStyle: {
+                    color: getNodeColor(n.name, n.depth, warningStationNames.has(n.name)),
+                    shadowBlur: warningStationNames.has(n.name) ? 15 : 0,
+                    shadowColor: warningStationNames.has(n.name) ? WARNING_GLOW : 'transparent'
+                },
+                label: {
+                    color: warningStationNames.has(n.name) ? WARNING_COLOR : '#f1f5f9',
+                    fontWeight: warningStationNames.has(n.name) ? 700 : 500,
+                    fontSize: 13,
+                    fontFamily: 'Noto Sans SC'
+                }
+            }));
+
+            const links = data.links.map(l => ({
+                source: l.source,
+                target: l.target,
+                value: l.value,
+                garbageType: l.garbageType,
+                targetIsWarning: l.targetIsWarning,
+                lineStyle: {
+                    color: getLinkColor(l, warningStationNames),
+                    opacity: l.targetIsWarning ? 0.75 : 0.4,
+                    width: l.targetIsWarning ? 2.5 : 1,
+                    curveness: 0.5,
+                    shadowBlur: l.targetIsWarning ? 8 : 0,
+                    shadowColor: l.targetIsWarning ? WARNING_GLOW : 'transparent'
+                }
+            }));
+
+            const option = {
+                tooltip: {
+                    trigger: 'item',
+                    triggerOn: 'mousemove',
+                    backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                    borderColor: 'rgba(148, 163, 184, 0.3)',
+                    borderWidth: 1,
+                    padding: [12, 16],
+                    textStyle: {
+                        color: '#f1f5f9',
+                        fontFamily: 'Noto Sans SC'
+                    },
+                    formatter: function(params) {
+                        if (params.dataType === 'node') {
+                            const depth = params.data.depth;
+                            const depthNames = ['收集站', '中转站', '处理厂'];
+                            const incoming = links.filter(l => l.target === params.name).reduce((s, l) => s + l.value, 0);
+                            const outgoing = links.filter(l => l.source === params.name).reduce((s, l) => s + l.value, 0);
+                            const warning = warningMap[params.name];
+                            let html = `
+                                <div style="font-weight: 600; font-size: 15px; margin-bottom: 8px;">${params.name}</div>
+                                <div style="color: #94a3b8; font-size: 13px;">节点类型：${depthNames[depth] || '未知'}</div>
+                                ${incoming > 0 ? `<div style="color: #94a3b8; font-size: 13px;">流入量：<span style="color: #22c55e; font-weight: 600;">${incoming.toFixed(2)}</span> 吨</div>` : ''}
+                                ${outgoing > 0 ? `<div style="color: #94a3b8; font-size: 13px;">流出量：<span style="color: #38bdf8; font-weight: 600;">${outgoing.toFixed(2)}</span> 吨</div>` : ''}
+                            `;
+                            if (warning) {
+                                html += `
+                                    <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(249, 115, 22, 0.3);">
+                                        <div style="color: ${WARNING_COLOR}; font-weight: 700; font-size: 13px; margin-bottom: 4px;">⚠️ 分类不纯警告</div>
+                                        <div style="color: #94a3b8; font-size: 12px;">可回收物中混入厨余垃圾：<span style="color: ${WARNING_COLOR}; font-weight: 600;">${warning.impurityRate}%</span> （阈值 ${warning.threshold}%）</div>
+                                        <div style="color: #94a3b8; font-size: 12px;">厨余垃圾：${warning.kitchenWeight.toFixed(1)} 吨 / 可回收物：${warning.recycleWeight.toFixed(1)} 吨</div>
+                                    </div>
+                                `;
+                            }
+                            return html;
+                        } else {
+                            const color = params.data.targetIsWarning ? WARNING_COLOR : (TYPE_COLORS[params.data.garbageType] || '#64748b');
+                            let html = `
+                                <div style="font-weight: 600; font-size: 14px; margin-bottom: 8px;">转运详情</div>
+                                <div style="color: #94a3b8; font-size: 13px; margin-bottom: 4px;">${params.data.source} → ${params.data.target}</div>
+                                <div style="color: #94a3b8; font-size: 13px;">转运重量：<span style="color: #14b8a6; font-weight: 600;">${params.data.value.toFixed(2)}</span> 吨</div>
+                                <div style="color: #94a3b8; font-size: 13px;">垃圾类型：<span style="color: ${color}; font-weight: 600;">${params.data.garbageType}</span></div>
+                            `;
+                            if (params.data.targetIsWarning && warningMap[params.data.target]) {
+                                const w = warningMap[params.data.target];
+                                html += `
+                                    <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(249, 115, 22, 0.3);">
+                                        <div style="color: ${WARNING_COLOR}; font-weight: 600; font-size: 12px;">⚠️ 目标站点分类不纯：${w.impurityRate}%</div>
+                                    </div>
+                                `;
+                            }
+                            return html;
+                        }
+                    }
+                },
+                series: {
+                    type: 'sankey',
+                    layout: 'none',
+                    emphasis: {
+                        focus: 'adjacency',
+                        lineStyle: {
+                            opacity: 0.9
+                        },
+                        itemStyle: {
+                            shadowBlur: 20,
+                            shadowColor: 'rgba(20, 184, 166, 0.5)'
+                        }
+                    },
+                    nodeAlign: 'left',
+                    nodeWidth: 24,
+                    nodeGap: 14,
+                    layoutIterations: 64,
+                    draggable: true,
+                    data: nodes,
+                    links: links,
+                    label: {
+                        show: true,
+                        position: 'right'
+                    },
+                    itemStyle: {
+                        borderWidth: 0,
+                        borderRadius: 4
+                    },
+                    lineStyle: {
+                        curveness: 0.5
+                    }
+                }
+            };
+
+            chart.setOption(option, true);
+        }
+
+        function updateSummary(summary) {
+            const animateNumber = (element, target, suffix = '') => {
+                const duration = 1500;
+                const start = 0;
+                const startTime = performance.now();
+
+                function update(currentTime) {
+                    const elapsed = currentTime - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    const easeProgress = 1 - Math.pow(1 - progress, 3);
+                    const current = start + (target - start) * easeProgress;
+
+                    if (target % 1 !== 0) {
+                        element.innerHTML = `${current.toFixed(2)}${suffix}`;
+                    } else {
+                        element.innerHTML = `${Math.floor(current)}${suffix}`;
+                    }
+
+                    if (progress < 1) {
+                        requestAnimationFrame(update);
+                    }
+                }
+
+                requestAnimationFrame(update);
+            };
+
+            animateNumber(document.getElementById('totalWeight'), summary.totalWeight, '<span class="unit">吨</span>');
+            animateNumber(document.getElementById('stationCount'), summary.stationCount, '<span class="unit">个</span>');
+            animateNumber(document.getElementById('transferCount'), summary.transferCount, '<span class="unit">个</span>');
+            animateNumber(document.getElementById('plantCount'), summary.plantCount, '<span class="unit">个</span>');
+        }
+
+        function updateDetailsTable(details) {
+            const tbody = document.getElementById('detailsTableBody');
+            const displayDetails = details.slice(0, 15);
+
+            tbody.innerHTML = displayDetails.map(d => `
+                <tr>
+                    <td>${d.source}</td>
+                    <td>${d.target}</td>
+                    <td class="weight-cell">${d.weight.toFixed(2)} 吨</td>
+                    <td><span class="type-tag ${d.garbageType}">${d.garbageType}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        function updateWarnings(warnings) {
+            const section = document.getElementById('warningsSection');
+            const countEl = document.getElementById('warningsCount');
+            const listEl = document.getElementById('warningsList');
+
+            if (!warnings || warnings.length === 0) {
+                section.style.display = 'none';
+                return;
+            }
+
+            section.style.display = 'block';
+            countEl.textContent = `${warnings.length} 个站点`;
+
+            listEl.innerHTML = warnings.map(w => `
+                <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 10px; padding: 14px 18px; transition: all 0.3s ease; cursor: pointer;"
+                     onmouseover="this.style.borderColor='#ef4444'; this.style.boxShadow='0 4px 16px rgba(239, 68, 68, 0.2)';"
+                     onmouseout="this.style.borderColor='rgba(239, 68, 68, 0.3)'; this.style.boxShadow='none';">
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                        <span style="font-size: 18px;">🚨</span>
+                        <span style="font-weight: 700; font-size: 15px; color: #fca5a5;">${w.stationName}</span>
+                        <span style="margin-left: auto; background: rgba(239, 68, 68, 0.25); color: #fca5a5; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; font-family: 'JetBrains Mono', monospace;">${w.impurityRate}%</span>
+                    </div>
+                    <div style="font-size: 12px; color: #94a3b8; margin-bottom: 6px;">
+                        厨余垃圾混入可回收物比例，阈值 <span style="color: #f59e0b; font-weight: 600;">${w.threshold}%</span>
+                    </div>
+                    <div style="font-size: 12px; color: #64748b; display: flex; gap: 16px;">
+                        <span>♻️ 可回收物: <span style="color: #38bdf8; font-weight: 600; font-family: 'JetBrains Mono', monospace;">${w.recycleWeight.toFixed(1)}t</span></span>
+                        <span>🥬 厨余垃圾: <span style="color: #22c55e; font-weight: 600; font-family: 'JetBrains Mono', monospace;">${w.kitchenWeight.toFixed(1)}t</span></span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function fetchData(garbageType = '全部') {
+            showLoading();
+            try {
+                const url = garbageType === '全部'
+                    ? '/api/v1/garbage/flow'
+                    : `/api/v1/garbage/flow?type=${encodeURIComponent(garbageType)}`;
+
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error('网络请求失败');
+                }
+                const data = await response.json();
+                currentData = data;
+                renderChart(data);
+                updateSummary(data.summary);
+                updateDetailsTable(data.details);
+                updateWarnings(data.impurityWarnings || []);
+            } catch (error) {
+                console.error('获取数据失败:', error);
+                alert('数据加载失败，请刷新页面重试');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function showLoading() {
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+        }
+
+        function hideLoading() {
+            setTimeout(() => {
+                document.getElementById('loadingOverlay').classList.add('hidden');
+            }, 400);
+        }
+
+        function updateDateTime() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('zh-CN', { hour12: false });
+            const dateStr = now.toLocaleDateString('zh-CN', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                weekday: 'long'
+            });
+
+            document.getElementById('currentTime').textContent = timeStr;
+            document.getElementById('currentDate').textContent = dateStr;
+        }
+
+        function initEvents() {
+            const select = document.getElementById('garbageTypeSelect');
+            select.addEventListener('change', (e) => {
+                fetchData(e.target.value);
+            });
+        }
+
+        async function init() {
+            updateDateTime();
+            setInterval(updateDateTime, 1000);
+
+            initChart();
+            initEvents();
+
+            await fetchData('全部');
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
